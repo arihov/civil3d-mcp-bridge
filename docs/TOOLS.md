@@ -483,3 +483,41 @@ Args: `object_type`*, `style`*, `name`, `alignment`, `handle`  (* required)
 Queue UNDO for N steps in the target drawing (each MCP write is normally one step).
 
 Args: `steps`  (* required)
+
+
+---
+
+## New in 0.5.0 (33 tools — total 161)
+
+### Corridor Transitions & Region Targets (5)
+- `civil3d_list_corridor_transitions` (R): List parameter-by-station `CorridorTransitionSet` definitions on a corridor.
+- `civil3d_get_region_targets` (R): Inspect all Surface/Offset/Elevation targets bound to every corridor region.
+- `civil3d_get_assembly_parameters` (R): List subassemblies and their double parameter keys (`Width`, `Slope`, etc.).
+- `civil3d_add_corridor_transition_set` (W): Create linear station-by-station parameter transitions (e.g. lane/shoulder widening).
+- `civil3d_clear_region_target` (W): Detach matching logical targets from corridor regions (`dry_run=true` by default).
+
+### Safe Writes, Visual Verification & Roslyn C# Scripting (8)
+- `civil3d_lock_drawing` (W): Pin writes to one drawing (`unlock=true` to release).
+- `civil3d_get_safety_status` (R): Drawing lock state, active command, quiescence, and call metrics.
+- `civil3d_preview_tool` (R): Dry-run any registered bridge tool inside an aborted outer transaction with added/modified/erased counts.
+- `civil3d_show_objects` (W): Select handles and zoom viewport to combined extents or a `[minX, minY, maxX, maxY]` window.
+- `civil3d_run_csharp` (W): Compile & run C# against the full Civil 3D .NET API via Roslyn (`dry_run=true` default).
+- `civil3d_save_script` / `civil3d_list_scripts` / `civil3d_run_saved_script`: Local reusable C# script library.
+
+### Sheets, Layouts, Viewports, Profile Bands & PDF Plotting (7)
+- `civil3d_list_layouts` (R), `civil3d_create_layout` (W), `civil3d_list_viewports` (R), `civil3d_configure_viewport` (W).
+- `civil3d_set_profile_view_bands` (W), `civil3d_label_pipes_in_profile_view` (W), `civil3d_plot_layout_pdf` (W).
+
+### Pipe Networks & Storm Hydraulics (7)
+- `civil3d_create_pipe_network` (W), `civil3d_add_structure` (W), `civil3d_add_pipe` (W), `civil3d_edit_pipe` (W).
+- `civil3d_check_pipe_network_hydraulics` (R): Audit Manning full-flow velocity/capacity, slope, and cover depth vs ground surface.
+- `calc_manning_pipe` (R, pure Python): Partial/full circular pipe capacity, velocity, Froude, and standard diameter auto-sizing.
+- `calc_rational_runoff` (R, pure Python): Rational method peak runoff ($Q = CiA/360$) and Kirpich time of concentration $t_c$.
+
+### Styles & Drafting Power Tools (6)
+- `civil3d_copy_style` (W): Clone any Civil 3D style under a new name.
+- `civil3d_create_hatch` (W): Create Hatch from boundary handles or polygon vertices.
+- `civil3d_batch_edit_entities` (W): Bulk layer/color/linetype/move/scale/rotate edits with `dry_run` support.
+- `civil3d_edit_layers` (W): Batch on/off, freeze/thaw, lock/unlock, plot flag, and color edits by name or wildcard.
+- `civil3d_audit_purge_drawing` (W): Inspect and purge unused layers, blocks, linetypes, text styles, and dimstyles (`dry_run=true` default).
+- `civil3d_read_external_dwg` (R): Side-database read of layers, blocks, and entities from another DWG on disk without opening it.

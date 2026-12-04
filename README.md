@@ -11,7 +11,7 @@ Built by **[AfroBIM Studios](https://afrobim.com)**, led by **Venture Kubariho**
 [![Civil 3D](https://img.shields.io/badge/Civil%203D-2025%20%7C%202026%20%7C%202027-0696D7?logo=autodesk&logoColor=white)](#-install-in-5-minutes)
 [![.NET](https://img.shields.io/badge/.NET-8%20%26%2010-512BD4?logo=dotnet&logoColor=white)](plugin/)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](server/)
-[![MCP](https://img.shields.io/badge/Model%20Context%20Protocol-128%20tools-111111)](docs/TOOLS.md)
+[![MCP](https://img.shields.io/badge/Model%20Context%20Protocol-161%20tools-111111)](docs/TOOLS.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/arihov/civil3d-mcp-bridge?style=social)](https://github.com/arihov/civil3d-mcp-bridge/stargazers)
 
@@ -45,7 +45,8 @@ It was built by a working highway engineer for real road projects in East Africa
 
 | | |
 |---|---|
-| 🧭 **128 tools** | Alignments, profiles, corridors, surfaces, earthworks, sections, feature lines, points, gravity and pressure pipes, styles, layers, blocks, markings, parcels and reports |
+| 🧭 **161 tools** | Alignments, profiles, corridors & transitions, surfaces, earthworks, sections, feature lines, points, gravity/pressure pipes & hydraulics, layouts/viewports/PDF plotting, styles, hatches, batch edits, external DWG read, and reports |
+| 🛡️ **Safe writes & Roslyn C#** | Fast busy-dialog guard (2.5 s), drawing lock, atomic dry-run preview (`civil3d_preview_tool`), `civil3d_show_objects` (select + zoom), and live C# execution (`civil3d_run_csharp`) with saved script library |
 | ✅ **Design checks** | Minimum radius, crest and sag K values, maximum and minimum grade, broken-back curves and grade breaks without a vertical curve (AASHTO 2018 metric; the inputs follow your project criteria) |
 | 🚜 **Earthworks** | Average-end-area cut and fill with mass-haul ordinates, read directly from two surfaces. No sample-line setup needed. Gives an independent check on QTO |
 | 📐 **Engineer's calculators** | Stopping sight distance, K values and R<sub>min</sub>; COGO inverse and forward; curve solution; Bowditch traverse; superelevation runoff. These run without Civil 3D |

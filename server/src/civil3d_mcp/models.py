@@ -824,3 +824,273 @@ class EndAreaRow(_Strict):
 class EndAreaTable(_Strict):
     rows: list[EndAreaRow] = Field(..., min_length=2)
     fill_factor: float = Field(default=1.0, gt=0, le=2)
+
+
+# ─── v0.5.0: Corridor transitions & region targets ───────────────────────
+
+class AssemblyRef(_Strict):
+    assembly: str = Name
+
+
+class AddCorridorTransitionSet(_Strict):
+    corridor: str = Name
+    baseline_index: int = Field(default=0, ge=0)
+    region: Optional[str] = Field(default=None, description="Region name (or use region_index)")
+    region_index: Optional[int] = Field(default=None, ge=0)
+    subassembly: Optional[str] = Field(default=None, description="Subassembly name substring")
+    subassembly_handle: Optional[str] = Field(default=None, description="Exact subassembly hex handle")
+    side: Optional[Literal["Left", "Right", "None"]] = None
+    parameter: str = Field(..., min_length=1, max_length=128, description="Double parameter key, e.g. 'Width'")
+    points: list[list[float]] = Field(..., min_length=2, description="[[station, value], ...] breakpoints")
+    set_name: Optional[str] = None
+    comment: Optional[str] = None
+    station_locked: bool = True
+    add_stations: bool = True
+    rebuild: bool = True
+
+
+class ClearRegionTarget(_Strict):
+    corridor: str = Name
+    baseline_index: int = Field(default=0, ge=0)
+    region_index: int = Field(default=-1, ge=-1, description="-1 for all regions")
+    target_type: Literal["Offset", "Elevation", "Surface"] = "Offset"
+    target_name: Optional[str] = Field(default=None, description="Only detach targets whose bound object name contains this")
+    dry_run: bool = True
+    rebuild: bool = False
+
+
+# ─── v0.5.0: Safe writes, show_objects & Roslyn C# runner ────────────────
+
+class LockDrawing(_Strict):
+    document: Optional[str] = Field(default=None, description="Drawing name/path to lock onto; omit to lock the active drawing")
+    unlock: bool = False
+
+
+class PreviewTool(_Strict):
+    tool: str = Field(..., min_length=1, max_length=128, description="Registered bridge tool name to dry-run")
+    args: dict[str, Any] = Field(default_factory=dict, description="Raw argument dict for the target tool")
+
+
+class ShowObjects(_Strict):
+    handles: Optional[list[str]] = Field(default=None, description="Entity hex handles to select and zoom to")
+    window: Optional[list[float]] = Field(default=None, min_length=4, max_length=4, description="[minX, minY, maxX, maxY] zoom window")
+    padding: float = Field(default=0.15, ge=0.0, le=2.0, description="Padding fraction around extents")
+    select: bool = True
+
+
+class RunCSharp(_Strict):
+    code: str = Field(..., min_length=1, max_length=65536, description="C# body with (doc, db, ed, civDoc, tr, args, log) in scope; return any JSON-serializable object")
+    args: dict[str, Any] = Field(default_factory=dict)
+    dry_run: bool = Field(default=True, description="True = execute inside transaction then roll back (safe preview); False = commit")
+    extra_usings: Optional[list[str]] = Field(default=None, description="Additional C# using namespaces")
+
+
+class SaveScript(_Strict):
+    name: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_\-]+$")
+    code: str = Field(..., min_length=1, max_length=65536)
+    description: str = ""
+    extra_usings: Optional[list[str]] = None
+
+
+class RunSavedScript(_Strict):
+    name: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_\-]+$")
+    args: dict[str, Any] = Field(default_factory=dict)
+    dry_run: bool = True
+
+
+# ─── v0.5.0: Sheets, viewports, profile bands & PDF plotting ─────────────
+
+class CreateLayout(_Strict):
+    name: str = Name
+    template_layout: Optional[str] = Field(default=None, description="Existing layout name to clone settings/titleblock from")
+    plot_device: Optional[str] = Field(default=None, description="e.g. 'DWG To PDF.pc3'")
+    media_name: Optional[str] = Field(default=None, description="Canonical media name, e.g. 'ISO_full_bleed_A1_(841.00_x_594.00_MM)'")
+    create_viewport: bool = False
+    vp_center: Optional[XY] = Field(default=None, description="Viewport center on paper (mm/in)")
+    vp_width: float = Field(default=700.0, gt=0)
+    vp_height: float = Field(default=480.0, gt=0)
+    model_center: Optional[XY] = None
+    scale: Optional[float] = Field(default=None, gt=0, description="Custom scale ratio, e.g. 0.001 for 1:1000")
+
+
+class LayoutRef(_Strict):
+    layout: str = Name
+
+
+class ConfigureViewport(_Strict):
+    handle: str = Field(..., min_length=1, max_length=32)
+    model_center: Optional[XY] = None
+    scale: Optional[float] = Field(default=None, gt=0, description="Custom scale ratio, e.g. 0.001 for 1:1000")
+    view_height: Optional[float] = Field(default=None, gt=0)
+    twist_deg: Optional[float] = None
+    locked: Optional[bool] = None
+    zoom_alignment: Optional[str] = Field(default=None, description="Zoom viewport to fit this alignment")
+
+
+class ProfileBandRow(_Strict):
+    band_index: int = Field(..., ge=0)
+    location: Literal["bottom", "top"] = "bottom"
+    profile1: Optional[str] = None
+    profile2: Optional[str] = None
+
+
+class SetProfileViewBands(_Strict):
+    alignment: str = Name
+    profile_view: Optional[str] = Field(default=None, description="Profile view name (first on alignment if omitted)")
+    band_set_style: Optional[str] = Field(default=None, description="Named ProfileViewBandSetStyle to import")
+    rows: Optional[list[ProfileBandRow]] = None
+
+
+class LabelPipesInProfileView(_Strict):
+    alignment: str = Name
+    profile_view: Optional[str] = None
+    network: str = Name
+    pipe_label_style: Optional[str] = None
+    structure_label_style: Optional[str] = None
+    project_parts: bool = True
+
+
+class PlotLayoutPdf(_Strict):
+    output_path: str = Field(..., min_length=3, description="Absolute Windows .pdf output path")
+    layout: Optional[str] = Field(default=None, description="Layout name (active layout if omitted; 'Model' for model space)")
+    plot_device: str = "DWG To PDF.pc3"
+    media_name: Optional[str] = None
+    plot_area: Literal["layout", "extents", "window"] = "layout"
+    window: Optional[list[float]] = Field(default=None, min_length=4, max_length=4, description="[minX, minY, maxX, maxY] when plot_area='window'")
+    style_sheet: Optional[str] = Field(default=None, description="CTB/STB plot style table, e.g. 'monochrome.ctb'")
+    landscape: Optional[bool] = None
+
+
+# ─── v0.5.0: Pipe networks & hydraulics ──────────────────────────────────
+
+class ManningPipeInput(_Strict):
+    diameter_mm: Optional[float] = Field(default=None, gt=0, description="Inner diameter in mm; omit with design_flow_m3s to auto-size")
+    slope_pct: float = Field(..., gt=0, le=50, description="Longitudinal pipe slope in % (e.g. 1.0 = 0.01 m/m)")
+    manning_n: float = Field(default=0.013, gt=0, le=0.1, description="Manning roughness n (0.013 concrete, 0.011 PVC/HDPE)")
+    depth_ratio: float = Field(default=0.80, gt=0.05, le=1.0, description="Flow depth ratio y/D (1.0 = full pipe)")
+    design_flow_m3s: Optional[float] = Field(default=None, gt=0, description="Design discharge Q (m3/s) for auto-sizing or adequacy check")
+    standard_diameters_mm: Optional[list[float]] = Field(default=None, description="Candidate standard diameters (mm) for auto-sizing")
+
+
+class RationalRunoffInput(_Strict):
+    runoff_coeff: float = Field(..., gt=0, le=1.0, description="Runoff coefficient C (0.0 - 1.0)")
+    intensity_mm_hr: float = Field(..., gt=0, description="Design rainfall intensity i (mm/hr)")
+    area_ha: float = Field(..., gt=0, description="Catchment area A (hectares)")
+    flow_length_m: Optional[float] = Field(default=None, gt=0, description="Optional overland/channel length L (m) for Kirpich tc")
+    avg_slope_m_m: Optional[float] = Field(default=None, gt=0, description="Optional catchment slope S (m/m) for Kirpich tc")
+
+
+class CreatePipeNetwork(_Strict):
+    name: str = Name
+    parts_list: Optional[str] = None
+    reference_surface: Optional[str] = None
+    reference_alignment: Optional[str] = None
+    layer: Optional[str] = None
+
+
+class AddStructure(_Strict):
+    network: str = Name
+    x: float
+    y: float
+    structure_family: Optional[str] = None
+    structure_size: Optional[str] = None
+    rim_elevation: Optional[float] = None
+    sump_elevation: Optional[float] = None
+    rotation_deg: float = 0.0
+    name: Optional[str] = None
+
+
+class AddPipe(_Strict):
+    network: str = Name
+    start_xyz: Optional[list[float]] = Field(default=None, min_length=3, max_length=3, description="[x, y, z] start invert")
+    end_xyz: Optional[list[float]] = Field(default=None, min_length=3, max_length=3, description="[x, y, z] end invert")
+    start_structure: Optional[str] = Field(default=None, description="Start structure name to connect")
+    end_structure: Optional[str] = Field(default=None, description="End structure name to connect")
+    start_invert: Optional[float] = None
+    end_invert: Optional[float] = None
+    diameter_mm: float = Field(default=600.0, gt=0)
+    pipe_family: Optional[str] = None
+    name: Optional[str] = None
+
+
+class EditPipe(_Strict):
+    network: str = Name
+    pipe: str = Name
+    start_invert: Optional[float] = None
+    end_invert: Optional[float] = None
+    slope_pct: Optional[float] = Field(default=None, description="Set slope (%) holding hold_end")
+    hold_end: Literal["start", "end"] = "start"
+    diameter_mm: Optional[float] = Field(default=None, gt=0)
+
+
+class CheckPipeHydraulics(_Strict):
+    network: str = Name
+    surface: Optional[str] = Field(default=None, description="Ground surface name for cover-depth check")
+    manning_n: float = Field(default=0.013, gt=0, le=0.1)
+    min_cover_m: float = Field(default=0.9, ge=0)
+    max_cover_m: float = Field(default=6.0, gt=0)
+    min_velocity_ms: float = Field(default=0.75, ge=0)
+    max_velocity_ms: float = Field(default=4.5, gt=0)
+    min_slope_pct: float = Field(default=0.5, ge=0)
+
+
+# ─── v0.5.0: Styles & drafting power tools ───────────────────────────────
+
+class CopyStyle(_Strict):
+    collection: str = Field(..., min_length=1, max_length=64, description="Style collection key from civil3d_list_styles")
+    source_style: str = Name
+    new_name: str = Name
+    description: Optional[str] = None
+
+
+class CreateHatch(_Strict):
+    boundary_handles: Optional[list[str]] = Field(default=None, description="Closed boundary polyline/circle handles")
+    points: Optional[list[XY]] = Field(default=None, min_length=3, description="Polygon vertices [[x, y], ...] if no handles given")
+    pattern: str = Field(default="ANSI31", min_length=1, max_length=64)
+    scale: float = Field(default=1.0, gt=0)
+    angle_deg: float = 0.0
+    layer: Optional[str] = None
+    color_index: Optional[int] = Field(default=None, ge=0, le=256)
+    associative: bool = False
+
+
+class BatchEditEntities(_Strict):
+    handles: Optional[list[str]] = Field(default=None, max_length=10000)
+    filter_layer: Optional[str] = Field(default=None, description="Wildcard layer filter if handles omitted, e.g. 'C-ROAD-*'")
+    filter_type: Optional[str] = Field(default=None, description="DXF/CLR type substring filter, e.g. 'Polyline'")
+    set_layer: Optional[str] = None
+    set_color_index: Optional[int] = Field(default=None, ge=0, le=256)
+    set_linetype: Optional[str] = None
+    move_xyz: Optional[list[float]] = Field(default=None, min_length=3, max_length=3)
+    scale_factor: Optional[float] = Field(default=None, gt=0)
+    scale_base: Optional[XY] = None
+    rotate_deg: Optional[float] = None
+    rotate_base: Optional[XY] = None
+    dry_run: bool = False
+
+
+class LayerEditItem(_Strict):
+    name: str = Field(..., min_length=1, max_length=128, description="Exact layer name or wildcard pattern")
+    is_off: Optional[bool] = None
+    is_frozen: Optional[bool] = None
+    is_locked: Optional[bool] = None
+    is_plottable: Optional[bool] = None
+    color_index: Optional[int] = Field(default=None, ge=1, le=255)
+
+
+class EditLayers(_Strict):
+    edits: list[LayerEditItem] = Field(..., min_length=1, max_length=200)
+
+
+class AuditPurgeDrawing(_Strict):
+    dry_run: bool = True
+    categories: list[Literal["layers", "blocks", "linetypes", "text_styles", "dim_styles"]] = Field(
+        default_factory=lambda: ["layers", "blocks", "linetypes", "text_styles", "dim_styles"]
+    )
+
+
+class ReadExternalDwg(_Strict):
+    path: str = Field(..., min_length=3, description="Absolute Windows path to a .dwg file on disk")
+    block_name: Optional[str] = Field(default=None, description="Inspect entities inside this block definition (default: ModelSpace)")
+    layer_filter: Optional[str] = Field(default=None, description="Optional wildcard layer filter")
+    max_entities: int = Field(default=500, ge=1, le=5000)

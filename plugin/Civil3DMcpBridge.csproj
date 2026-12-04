@@ -26,7 +26,7 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <DefineConstants>$(DefineConstants);C3D$(C3DVersion)</DefineConstants>
     <OutputPath>bin\$(Configuration)\$(C3DVersion)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -48,6 +48,8 @@
     <Reference Include="AecBaseMgd"><HintPath>$(Civil3DPath)\ACA\AecBaseMgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AeccDbMgd"><HintPath>$(Civil3DPath)\C3D\AeccDbMgd.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="AeccPressurePipesMgd"><HintPath>$(Civil3DPath)\C3D\AeccPressurePipesMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(Civil3DPath)\Microsoft.CodeAnalysis.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(Civil3DPath)\Microsoft.CodeAnalysis.CSharp.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
   <ItemGroup>

@@ -5,6 +5,9 @@ from __future__ import annotations
 from civil3d_mcp._instance import READ_ANN, WRITE_ANN, call, mcp
 from civil3d_mcp.models import (
     AddBaselineRegion,
+    AddCorridorTransitionSet,
+    AssemblyRef,
+    ClearRegionTarget,
     CorridorName,
     CreateCorridor,
     ExportCorridorSections,
@@ -81,3 +84,42 @@ async def civil3d_export_corridor_sections(params: ExportCorridorSections) -> st
     """Sample cross-sections at fixed station interval and dump every
     corridor point code to CSV (station, point_code, offset, elevation, easting, northing)."""
     return await call("civil3d_export_corridor_sections", params.model_dump())
+
+
+# ─── Corridor transitions & region targets (v0.5.0) ──────────────────────
+
+@mcp.tool(name="civil3d_list_corridor_transitions",
+          annotations={**READ_ANN, "title": "List corridor transitions"})
+async def civil3d_list_corridor_transitions(params: CorridorName) -> str:
+    """List every parameter-by-station CorridorTransitionSet on every baseline of a corridor."""
+    return await call("civil3d_list_corridor_transitions", params.model_dump())
+
+
+@mcp.tool(name="civil3d_get_region_targets",
+          annotations={**READ_ANN, "title": "Inspect corridor region targets"})
+async def civil3d_get_region_targets(params: CorridorName) -> str:
+    """Dump all logical targets (Surface, Offset, Elevation) bound to every region of a corridor."""
+    return await call("civil3d_get_region_targets", params.model_dump())
+
+
+@mcp.tool(name="civil3d_get_assembly_parameters",
+          annotations={**READ_ANN, "title": "Inspect assembly subassembly parameters"})
+async def civil3d_get_assembly_parameters(params: AssemblyRef) -> str:
+    """List every subassembly in an assembly along with its double parameters (e.g. Width, Slope)."""
+    return await call("civil3d_get_assembly_parameters", params.model_dump())
+
+
+@mcp.tool(name="civil3d_add_corridor_transition_set",
+          annotations={**WRITE_ANN, "title": "Add corridor transition set"})
+async def civil3d_add_corridor_transition_set(params: AddCorridorTransitionSet) -> str:
+    """Create a linear parameter-by-station CorridorTransitionSet (e.g. bus-bay or lane widening)
+    between [station, value] breakpoints on a corridor region subassembly."""
+    return await call("civil3d_add_corridor_transition_set", params.model_dump(exclude_none=True))
+
+
+@mcp.tool(name="civil3d_clear_region_target",
+          annotations={**WRITE_ANN, "title": "Clear corridor region target"})
+async def civil3d_clear_region_target(params: ClearRegionTarget) -> str:
+    """Detach bound logical targets (default: Offset targets matching target_name) from corridor regions.
+    Defaults to dry_run=true so you can inspect matches before clearing."""
+    return await call("civil3d_clear_region_target", params.model_dump(exclude_none=True))

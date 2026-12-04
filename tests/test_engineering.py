@@ -106,3 +106,39 @@ def test_discovery_prefers_newest_live_release(tmp_path, monkeypatch):
     bridge.clear_selection()
     monkeypatch.setenv("CIVIL3D_BRIDGE_URL", "http://127.0.0.1:7999/")
     assert bridge.bridge_url() == "http://127.0.0.1:7999"
+
+
+# ─── v0.5.0: Pipe hydraulics & storm runoff tests ────────────────────────
+
+def test_manning_full_flow_circular_pipe():
+    # 600 mm concrete pipe (n=0.013) at 1.0% slope:
+    # A = pi * 0.6^2 / 4 = 0.28274 m2, R = 0.15 m, V = (1/0.013)*0.15^(2/3)*0.1 = 2.172 m/s, Q = 0.614 m3/s
+    res = eng.manning_pipe(diameter_mm=600, slope_pct=1.0, manning_n=0.013, depth_ratio=1.0)
+    assert res["velocity_ms"] == pytest.approx(2.172, abs=0.02)
+    assert res["capacity_m3s"] == pytest.approx(0.614, abs=0.01)
+    assert res["adequate"] is True
+    assert res["flags"] == []
+
+
+def test_manning_auto_sizes_standard_diameter():
+    # Need >= 0.50 m3/s at 1.0% slope, y/D = 0.80 -> 600 mm concrete pipe carries ~0.60 m3/s
+    res = eng.manning_pipe(diameter_mm=None, slope_pct=1.0, manning_n=0.013, depth_ratio=0.80, design_flow_m3s=0.50)
+    assert res["recommendedDiameter_mm"] == 600.0
+    assert res["diameter_mm"] == 600.0
+    assert res["capacity_m3s"] >= 0.50
+    assert res["adequate"] is True
+
+
+def test_manning_flags_low_velocity_and_undersized():
+    res = eng.manning_pipe(diameter_mm=300, slope_pct=0.05, manning_n=0.013, depth_ratio=0.80, design_flow_m3s=0.50)
+    assert res["adequate"] is False
+    assert any("self-cleansing" in f for f in res["flags"])
+    assert any("capacity" in f for f in res["flags"])
+
+
+def test_rational_runoff_and_kirpich_tc():
+    # C=0.6, i=120 mm/hr, A=3.0 ha -> Q = 0.6*120*3/360 = 0.600 m3/s
+    res = eng.rational_runoff(runoff_coeff=0.6, intensity_mm_hr=120.0, area_ha=3.0, flow_length_m=300.0, avg_slope_m_m=0.02)
+    assert res["peakDischarge_m3s"] == pytest.approx(0.600, abs=1e-4)
+    assert res["peakDischarge_Ls"] == pytest.approx(600.0, abs=0.2)
+    assert res["kirpich_tc_min"] == pytest.approx(0.01947 * (300.0 ** 0.77) * (0.02 ** -0.385), abs=0.05)

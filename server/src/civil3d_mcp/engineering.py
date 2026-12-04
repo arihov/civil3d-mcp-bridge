@@ -187,3 +187,124 @@ def average_end_area(rows: list[tuple[float, float, float]], fill_factor: float 
     return {"method": "average end area", "fillFactor": fill_factor,
             "totalCut": round(cc, 2), "totalFill": round(cf, 2),
             "net": round(cc - cf * fill_factor, 2), "rows": out}
+
+
+# ─── storm drainage & pipe hydraulics (pure Python) ──────────────────────
+
+STANDARD_PIPE_DIAMETERS_MM = [
+    150.0, 200.0, 225.0, 250.0, 300.0, 375.0, 450.0, 525.0,
+    600.0, 750.0, 900.0, 1050.0, 1200.0, 1350.0, 1500.0, 1800.0, 2100.0, 2400.0,
+]
+
+
+def _circular_manning(diameter_m: float, slope_m_m: float, n: float, depth_ratio: float) -> dict[str, float]:
+    """Circular pipe geometry and Manning flow at fractional depth y/D in (0, 1]."""
+    r = diameter_m / 2.0
+    if depth_ratio >= 0.9999:
+        area = math.pi * r * r
+        p_wet = 2.0 * math.pi * r
+        top_w = 0.0
+    else:
+        y = depth_ratio * diameter_m
+        theta = 2.0 * math.acos(max(-1.0, min(1.0, (r - y) / r)))
+        area = 0.5 * r * r * (theta - math.sin(theta))
+        p_wet = r * theta
+        top_w = 2.0 * r * math.sin(theta / 2.0)
+
+    r_hyd = area / p_wet if p_wet > 0 else 0.0
+    vel = (1.0 / n) * (r_hyd ** (2.0 / 3.0)) * math.sqrt(slope_m_m)
+    q = area * vel
+    hyd_depth = area / top_w if top_w > 1e-9 else diameter_m
+    froude = vel / math.sqrt(9.81 * hyd_depth) if hyd_depth > 0 else 0.0
+    return {
+        "area_m2": area,
+        "wettedPerimeter_m": p_wet,
+        "hydraulicRadius_m": r_hyd,
+        "velocity_ms": vel,
+        "flow_m3s": q,
+        "froude": froude,
+    }
+
+
+def manning_pipe(
+    diameter_mm: float | None,
+    slope_pct: float,
+    manning_n: float = 0.013,
+    depth_ratio: float = 0.80,
+    design_flow_m3s: float | None = None,
+    standard_diameters_mm: list[float] | None = None,
+) -> dict[str, Any]:
+    """Circular gravity pipe capacity/velocity or auto-sizing via Manning's equation."""
+    if manning_n <= 0:
+        raise ValueError("manning_n must be positive")
+    if slope_pct <= 0:
+        raise ValueError("slope_pct must be positive")
+
+    slope = slope_pct / 100.0
+    candidates = sorted(standard_diameters_mm or STANDARD_PIPE_DIAMETERS_MM)
+
+    recommended_mm: float | None = None
+    if design_flow_m3s is not None:
+        for cand in candidates:
+            if _circular_manning(cand / 1000.0, slope, manning_n, depth_ratio)["flow_m3s"] >= design_flow_m3s:
+                recommended_mm = cand
+                break
+
+    chosen_mm = diameter_mm if diameter_mm is not None else recommended_mm
+    if chosen_mm is None:
+        raise ValueError("provide diameter_mm or a design_flow_m3s within standard pipe sizes")
+
+    d_m = chosen_mm / 1000.0
+    part = _circular_manning(d_m, slope, manning_n, depth_ratio)
+    full = _circular_manning(d_m, slope, manning_n, 1.0)
+
+    flags: list[str] = []
+    if part["velocity_ms"] < 0.75:
+        flags.append(f"velocity {part['velocity_ms']:.2f} m/s < 0.75 m/s self-cleansing minimum")
+    if part["velocity_ms"] > 4.5:
+        flags.append(f"velocity {part['velocity_ms']:.2f} m/s > 4.5 m/s scour limit")
+    if design_flow_m3s is not None and part["flow_m3s"] < design_flow_m3s:
+        flags.append(f"capacity {part['flow_m3s']:.4f} m3/s < design flow {design_flow_m3s:.4f} m3/s")
+
+    return {
+        "basis": "Manning's equation (SI metric: Q = (1/n) * A * R^(2/3) * S^(1/2))",
+        "diameter_mm": chosen_mm,
+        "slope_pct": slope_pct,
+        "manning_n": manning_n,
+        "depth_ratio": depth_ratio,
+        "capacity_m3s": round(part["flow_m3s"], 4),
+        "capacity_Ls": round(part["flow_m3s"] * 1000.0, 1),
+        "velocity_ms": round(part["velocity_ms"], 3),
+        "froude": round(part["froude"], 3),
+        "regime": "supercritical" if part["froude"] > 1.0 else "subcritical",
+        "fullCapacity_m3s": round(full["flow_m3s"], 4),
+        "fullVelocity_ms": round(full["velocity_ms"], 3),
+        "designFlow_m3s": design_flow_m3s,
+        "recommendedDiameter_mm": recommended_mm,
+        "adequate": (design_flow_m3s is None or part["flow_m3s"] >= design_flow_m3s) and len(flags) == 0,
+        "flags": flags,
+    }
+
+
+def rational_runoff(
+    runoff_coeff: float,
+    intensity_mm_hr: float,
+    area_ha: float,
+    flow_length_m: float | None = None,
+    avg_slope_m_m: float | None = None,
+) -> dict[str, Any]:
+    """Rational method peak storm discharge Q = C * i * A / 360 (m3/s) + optional Kirpich tc."""
+    q_m3s = (runoff_coeff * intensity_mm_hr * area_ha) / 360.0
+    res: dict[str, Any] = {
+        "basis": "Rational Method (SI metric: Q = C*i*A/360)",
+        "runoffCoeff": runoff_coeff,
+        "intensity_mm_hr": intensity_mm_hr,
+        "area_ha": area_ha,
+        "peakDischarge_m3s": round(q_m3s, 4),
+        "peakDischarge_Ls": round(q_m3s * 1000.0, 1),
+    }
+    if flow_length_m is not None and avg_slope_m_m is not None:
+        # Kirpich formula: tc (min) = 0.01947 * L^0.77 * S^-0.385
+        tc_min = 0.01947 * (flow_length_m ** 0.77) * (avg_slope_m_m ** -0.385)
+        res["kirpich_tc_min"] = round(tc_min, 2)
+    return res

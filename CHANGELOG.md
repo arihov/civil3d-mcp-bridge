@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.0 - 2026-12-04 - Safe Writes, Roslyn C#, Sheets/PDF, Pipe Hydraulics & Corridor Transitions (161 tools)
+
+### Platform & Safety
+- **Fast busy-dialog guard**: `BridgeServer` now detects when Civil 3D is busy (modal dialog, active command, or grip edit) within `2.5s` (`busyTimeoutMs`, configurable per call) and returns HTTP `409 Conflict` immediately instead of hanging for 5 minutes.
+- **Drawing Lock**: `civil3d_lock_drawing` pins operations to a named/active drawing so switching tabs cannot accidentally edit the wrong DWG; `civil3d_get_safety_status` reports lock, quiescence, and command state.
+- **Atomic Dry-Run Preview**: `civil3d_preview_tool` executes any registered bridge tool inside an outer transaction, tracks appended/modified/erased object counts by type, and aborts the transaction cleanly so zero changes persist.
+- **Visual Verification**: `civil3d_show_objects` selects handles and zooms the active viewport to their combined extents (or a `[minX, minY, maxX, maxY]` window).
+
+### Live Roslyn C# Scripting (4 tools)
+- `civil3d_run_csharp` compiles and runs C# snippets against the full AutoCAD & Civil 3D .NET API using Civil 3D's built-in Roslyn compiler inside a collectible `AssemblyLoadContext` (`dry_run=true` default with rollback + entity change counts + compiler diagnostics).
+- `civil3d_save_script`, `civil3d_list_scripts`, `civil3d_run_saved_script` manage reusable C# scripts under `%LOCALAPPDATA%\Civil3DMcpBridge\scripts`.
+
+### Corridor Transitions & Region Targets (5 tools)
+- Typed Python MCP wrappers & models for `civil3d_list_corridor_transitions`, `civil3d_get_region_targets`, `civil3d_get_assembly_parameters`, `civil3d_add_corridor_transition_set`, and `civil3d_clear_region_target`.
+
+### Sheets, Viewports, Profile Bands & PDF Plotting (7 tools)
+- `civil3d_list_layouts`, `civil3d_create_layout` (supports cloning office template layouts & inserting scaled viewports), `civil3d_list_viewports`, `civil3d_configure_viewport`.
+- `civil3d_set_profile_view_bands`, `civil3d_label_pipes_in_profile_view`, and `civil3d_plot_layout_pdf` (`DWG To PDF.pc3` with synchronous `BACKGROUNDPLOT=0` handling).
+
+### Pipe Networks & Hydraulics (7 tools)
+- Full gravity pipe network CRUD & audit: `civil3d_create_pipe_network`, `civil3d_add_structure`, `civil3d_add_pipe`, `civil3d_edit_pipe`, and `civil3d_check_pipe_network_hydraulics` (cover depth vs surface, Manning velocity/capacity, slope compliance).
+- Pure-Python calculators (no Civil 3D needed): `calc_manning_pipe` (partial/full circular pipe capacity, velocity, Froude, auto-sizing) and `calc_rational_runoff` ($Q = CiA/360$ + Kirpich $t_c$).
+
+### Styles & Drafting Power Tools (6 tools)
+- `civil3d_copy_style`, `civil3d_create_hatch`, `civil3d_batch_edit_entities`, `civil3d_edit_layers`, `civil3d_audit_purge_drawing` (`dry_run=true` default), and `civil3d_read_external_dwg` (side-database read without opening the DWG).
+
 ## 0.4.0 - 2026-10-30 - Civil 3D 2027 support
 
 ### Platform

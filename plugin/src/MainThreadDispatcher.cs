@@ -42,7 +42,7 @@ internal sealed class MainThreadDispatcher : IDisposable
 
     public int PendingCount => _queue.Count;
 
-    public Task<T> RunOnMainThreadAsync<T>(Func<T> work, CancellationToken token = default)
+    public Task<T> RunOnMainThreadAsync<T>(Func<T> work, CancellationToken token = default, Action? onStarted = null)
     {
         if (Volatile.Read(ref _disposed) == 1)
             return Task.FromException<T>(new ObjectDisposedException(nameof(MainThreadDispatcher)));
@@ -51,7 +51,11 @@ internal sealed class MainThreadDispatcher : IDisposable
         _queue.Enqueue(new Item(
             () =>
             {
-                try { tcs.TrySetResult(work()); }
+                try
+                {
+                    onStarted?.Invoke();
+                    tcs.TrySetResult(work());
+                }
                 catch (Exception ex) { tcs.TrySetException(ex); }
             },
             () => tcs.TrySetCanceled(),

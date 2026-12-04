@@ -16,8 +16,9 @@ namespace Civil3DMcpBridge;
 internal static class DrawingContext
 {
     public static string? TargetDocument { get; set; }
+    public static string? LockedDocument { get; set; }
 
-    public static (Document Doc, CivilDocument Civ) RequireActive()
+    public static (Document Doc, CivilDocument Civ) RequireActive(bool enforceLock = true)
     {
         var doc = TargetDocument is null
             ? AcadApp.DocumentManager.MdiActiveDocument
@@ -25,6 +26,13 @@ internal static class DrawingContext
             : FindDocument(TargetDocument)
                 ?? throw new ToolException(
                     $"drawing '{TargetDocument}' is not open. Open drawings: {string.Join(", ", OpenNames())}");
+
+        if (enforceLock && !string.IsNullOrWhiteSpace(LockedDocument) && !MatchesDocument(doc, LockedDocument))
+        {
+            throw new ToolException(
+                $"drawing lock is active for '{LockedDocument}', but resolved drawing is '{Path.GetFileName(doc.Name)}'. "
+                + "Switch back to the locked drawing, select it with civil3d_select_document, or call civil3d_lock_drawing(unlock=true).");
+        }
 
         CivilDocument? civ;
         try { civ = CivilDocument.GetCivilDocument(doc.Database); }
@@ -34,16 +42,19 @@ internal static class DrawingContext
         return (doc, civ);
     }
 
-    public static Document? FindDocument(string nameOrPath)
+    public static bool MatchesDocument(Document d, string nameOrPath)
     {
         var wanted = nameOrPath.Trim();
+        if (string.Equals(d.Name, wanted, StringComparison.OrdinalIgnoreCase)) return true;
+        var file = Path.GetFileName(d.Name);
+        if (string.Equals(file, wanted, StringComparison.OrdinalIgnoreCase)) return true;
+        return string.Equals(Path.GetFileNameWithoutExtension(file), wanted, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static Document? FindDocument(string nameOrPath)
+    {
         foreach (Document d in AcadApp.DocumentManager)
-        {
-            if (string.Equals(d.Name, wanted, StringComparison.OrdinalIgnoreCase)) return d;
-            var file = Path.GetFileName(d.Name);
-            if (string.Equals(file, wanted, StringComparison.OrdinalIgnoreCase)) return d;
-            if (string.Equals(Path.GetFileNameWithoutExtension(file), wanted, StringComparison.OrdinalIgnoreCase)) return d;
-        }
+            if (MatchesDocument(d, nameOrPath)) return d;
         return null;
     }
 

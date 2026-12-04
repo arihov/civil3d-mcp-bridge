@@ -20,6 +20,7 @@ internal static class StyleTools
     {
         ToolRegistry.Register("civil3d_list_styles", ListStyles);
         ToolRegistry.Register("civil3d_set_object_style", SetObjectStyle);
+        ToolRegistry.Register("civil3d_copy_style", CopyStyle);
     }
 
     private static Dictionary<string, Func<CivilDocument, IEnumerable>> Collections() => new(StringComparer.OrdinalIgnoreCase)
@@ -129,5 +130,45 @@ internal static class StyleTools
         prop.SetValue(target, styleId);
         tr.Commit();
         return new { objectType = type, handle = HandleOf(target), style = styleName };
+    }
+
+    private static object CopyStyle(JsonElement args)
+    {
+        var collection = args.GetRequiredString("collection");
+        var sourceStyle = args.GetRequiredString("source_style");
+        var newName = args.GetRequiredString("new_name").Trim();
+        var description = args.GetOptionalString("description");
+
+        var (doc, civ) = DrawingContext.RequireActive();
+        using var docLock = doc.LockDocument();
+        using var tr = doc.Database.TransactionManager.StartTransaction();
+
+        if (!Collections().TryGetValue(collection, out var getter))
+            throw new ToolException($"unknown style collection '{collection}'");
+
+        var col = getter(civ);
+        var srcId = FindStyle(col, sourceStyle);
+        if (srcId.IsNull) throw new ToolException($"style '{sourceStyle}' not found in '{collection}'");
+
+        // Ensure target name doesn't collide
+        foreach (var o in col)
+            if (o is ObjectId oid && tr.GetObject(oid, OpenMode.ForRead) is StyleBase ex
+                && string.Equals(ex.Name, newName, StringComparison.OrdinalIgnoreCase))
+                throw new ToolException($"style '{newName}' already exists in '{collection}'");
+
+        var src = (StyleBase)tr.GetObject(srcId, OpenMode.ForRead);
+        var copyId = src.CopyAsSibling(newName);
+        var copied = (StyleBase)tr.GetObject(copyId, OpenMode.ForWrite);
+        if (description is not null) copied.Description = description;
+
+        tr.Commit();
+        return new
+        {
+            collection,
+            sourceStyle = src.Name,
+            newName = copied.Name,
+            handle = HandleOf(copied),
+            description = copied.Description,
+        };
     }
 }

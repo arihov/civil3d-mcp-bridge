@@ -52,6 +52,14 @@ public sealed class Plugin : IExtensionApplication
         Tools.GeometryTools.Register();
         Tools.ParcelTools.Register();
         Tools.PressureNetworkTools.Register();
+        // corridor transitions (parameter-by-station) toolset
+        Tools.CorridorTransitionTools.Register();
+        // v0.5.0 families
+        Tools.SafetyTools.Register();
+        Tools.RoslynScriptTools.Register();
+        Tools.SheetTools.Register();
+        Tools.PipeEditTools.Register();
+        Tools.DraftingPlusTools.Register();
 
         try { StartBridge(); }
         catch (System.Exception ex)

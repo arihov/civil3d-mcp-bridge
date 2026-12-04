@@ -291,7 +291,7 @@ internal static class PipeNetworkTools
     /// sizes include one with an inner diameter close to the requested
     /// value (mm). Falls back to "first family of PartType.Pipe, first size".
     /// </summary>
-    private static (ObjectId FamilyId, ObjectId SizeId, string FamilyLabel, string SizeLabel)
+    internal static (ObjectId FamilyId, ObjectId SizeId, string FamilyLabel, string SizeLabel)
         FindPipeSize(Transaction tr, PartsList partsList, string? familyName, double diameterMm)
     {
         const double tolMm = 1.0;
@@ -336,7 +336,7 @@ internal static class PipeNetworkTools
     }
 
     /// <summary>First null/headwall/general structure family in the parts list.</summary>
-    private static (ObjectId FamilyId, ObjectId SizeId, string FamilyLabel, string SizeLabel)
+    internal static (ObjectId FamilyId, ObjectId SizeId, string FamilyLabel, string SizeLabel)
         FindStructureSize(Transaction tr, PartsList partsList, string? familyName)
     {
         foreach (ObjectId famId in partsList.GetPartFamilyIdsByDomain(DomainType.Structure))
@@ -450,7 +450,7 @@ internal static class PipeNetworkTools
         return null;
     }
 
-    private static Network? FindNetworkByName(Transaction tr,
+    internal static Network? FindNetworkByName(Transaction tr,
         Autodesk.Civil.ApplicationServices.CivilDocument civDoc, string name)
     {
         foreach (ObjectId id in civDoc.GetPipeNetworkIds())
@@ -462,15 +462,15 @@ internal static class PipeNetworkTools
         return null;
     }
 
-    private static PartsList ResolveDefaultPartsList(Transaction tr,
-        Autodesk.Civil.ApplicationServices.CivilDocument civDoc)
+    internal static PartsList ResolveDefaultPartsList(Transaction tr,
+        Autodesk.Civil.ApplicationServices.CivilDocument civDoc) => ResolvePartsList(tr, civDoc, null);
+
+    internal static PartsList ResolvePartsList(Transaction tr,
+        Autodesk.Civil.ApplicationServices.CivilDocument civDoc, string? preferredName)
     {
-        // In C3D 2026 the parts-list collection lives under civDoc.Styles.
-        // The exact property name varies between API revisions; probe a few
-        // likely names via reflection so this code keeps working if Autodesk
-        // moves it again.
         var styles = civDoc.Styles;
         var stylesType = styles.GetType();
+        PartsList? first = null;
 
         foreach (var propName in new[] {
             "PartsListCollection", "PartsLists", "PartsList",
@@ -485,17 +485,21 @@ internal static class PipeNetworkTools
                 {
                     if (item is ObjectId plId && !plId.IsNull)
                     {
-                        return (PartsList)tr.GetObject(plId, OpenMode.ForRead);
+                        var pl = (PartsList)tr.GetObject(plId, OpenMode.ForRead);
+                        first ??= pl;
+                        if (string.IsNullOrWhiteSpace(preferredName)) return pl;
+                        if (string.Equals(pl.Name, preferredName, StringComparison.OrdinalIgnoreCase)) return pl;
                     }
                 }
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(preferredName) && first is not null)
+            throw new ToolException($"parts list '{preferredName}' not found (available default: '{first.Name}')");
+
         throw new ToolException(
             "no parts list found in drawing — create one (Pipe Networks " +
-            "→ Parts List in the Toolspace) before running culvert automation. " +
-            "If you know your drawing has a parts list, the civDoc.Styles property " +
-            "name for the collection may have changed in your Civil 3D build.");
+            "→ Parts List in the Toolspace) before running pipe network automation.");
     }
 
     private static string SafeNameOf(Transaction tr, ObjectId id)

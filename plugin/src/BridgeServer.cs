@@ -19,6 +19,8 @@ internal sealed class BridgeServer
 
     /// <summary>Default per-call ceiling; callers may pass timeoutMs (max 30 min).</summary>
     private const int DefaultTimeoutMs = 300_000;
+    /// <summary>Max wait for Civil 3D to become quiescent before returning 409 busy.</summary>
+    private const int DefaultBusyTimeoutMs = 2_500;
 
     public string UrlPrefix { get; }
     public int Port { get; }
@@ -182,9 +184,11 @@ internal sealed class BridgeServer
 
         var args = req.Args ?? JsonDocument.Parse("{}").RootElement;
         var timeoutMs = Math.Clamp(req.TimeoutMs ?? DefaultTimeoutMs, 1_000, 1_800_000);
+        var busyTimeoutMs = Math.Clamp(req.BusyTimeoutMs ?? DefaultBusyTimeoutMs, 500, timeoutMs);
         var document = string.IsNullOrWhiteSpace(req.Document) ? null : req.Document;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         using var cts = new CancellationTokenSource();
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         try
         {
@@ -193,7 +197,21 @@ internal sealed class BridgeServer
                 DrawingContext.TargetDocument = document;
                 try { return handler!(args); }
                 finally { DrawingContext.TargetDocument = null; }
-            }, cts.Token);
+            }, cts.Token, () => started.TrySetResult(true));
+
+            // Fast busy-dialog guard: if Civil 3D does not pick up the call within busyTimeoutMs
+            // (modal dialog, active command, grip edit), fail fast with 409 instead of hanging 5 min.
+            if (await Task.WhenAny(started.Task, work, Task.Delay(busyTimeoutMs)).ConfigureAwait(false) is var first
+                && first != started.Task && first != work)
+            {
+                cts.Cancel();
+                sw.Stop();
+                var msg = $"Civil 3D is busy (did not become idle within {busyTimeoutMs}ms). "
+                          + "Finish or cancel any open dialog, command, or grip edit (Esc) and retry.";
+                InvocationLog.Record(req.Tool!, sw.Elapsed.TotalMilliseconds, false, msg);
+                await WriteJsonAsync(ctx, 409, new { ok = false, busy = true, error = msg });
+                return;
+            }
 
             if (await Task.WhenAny(work, Task.Delay(timeoutMs)).ConfigureAwait(false) != work)
             {
@@ -249,5 +267,6 @@ internal sealed class BridgeServer
         /// <summary>Optional: target an open drawing by file name or full path instead of the active one.</summary>
         public string? Document { get; set; }
         public int? TimeoutMs { get; set; }
+        public int? BusyTimeoutMs { get; set; }
     }
 }

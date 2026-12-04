@@ -177,3 +177,66 @@ def test_alignment_by_poly_requires_handle():
         AlignmentByPoly(name="A", polyline_handle="")
     m = AlignmentByPoly(name="A", polyline_handle="2BA1F")
     assert m.erase_polyline is False
+
+
+# ---------------------------------------------------------------------------
+# v0.5.0 models & full MCP tool registry sanity check.
+# ---------------------------------------------------------------------------
+
+def test_v050_models_validate():
+    from civil3d_mcp.models import (
+        AddCorridorTransitionSet,
+        AuditPurgeDrawing,
+        ManningPipeInput,
+        PlotLayoutPdf,
+        RunCSharp,
+        SaveScript,
+        ShowObjects,
+    )
+
+    tr = AddCorridorTransitionSet(
+        corridor="C1", region="R1", subassembly="Lane", parameter="Width",
+        points=[[0.0, 3.5], [20.0, 4.5]],
+    )
+    assert tr.rebuild is True
+
+    cs = RunCSharp(code="return civDoc.GetAlignmentIds().Count;")
+    assert cs.dry_run is True
+
+    with pytest.raises(ValidationError):
+        SaveScript(name="bad name!", code="return 1;")
+
+    mp = ManningPipeInput(slope_pct=1.0, design_flow_m3s=0.5)
+    assert mp.manning_n == 0.013
+
+    so = ShowObjects(handles=["1A2B"])
+    assert so.select is True
+
+    ap = AuditPurgeDrawing()
+    assert ap.dry_run is True
+
+    pdf = PlotLayoutPdf(output_path=r"C:\Temp\sheet1.pdf", layout="Layout1")
+    assert pdf.plot_device == "DWG To PDF.pc3"
+
+
+def test_all_mcp_tools_register_cleanly():
+    from civil3d_mcp._instance import mcp
+    from civil3d_mcp import tools  # noqa: F401
+
+    names = [t.name for t in mcp._tool_manager.list_tools()]
+    assert len(names) == len(set(names)), "duplicate MCP tool names detected"
+    assert len(names) >= 161
+    for expected in [
+        "civil3d_add_corridor_transition_set",
+        "civil3d_lock_drawing",
+        "civil3d_preview_tool",
+        "civil3d_show_objects",
+        "civil3d_run_csharp",
+        "civil3d_plot_layout_pdf",
+        "civil3d_check_pipe_network_hydraulics",
+        "calc_manning_pipe",
+        "calc_rational_runoff",
+        "civil3d_copy_style",
+        "civil3d_read_external_dwg",
+    ]:
+        assert expected in names
